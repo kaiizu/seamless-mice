@@ -88,10 +88,10 @@ namespace SeamlessMice
                     display.WidthMm = w; display.HeightMm = h; display.HasPhysicalSize = true;
                 }
             }
-            catch (System.Security.SecurityException) { }
-            catch (UnauthorizedAccessException) { }
-            catch (ArgumentException) { }
-            catch (System.IO.IOException) { }
+            catch (System.Security.SecurityException error) { Diagnostics.Warn("EDID registry access denied for " + display.Id, error); }
+            catch (UnauthorizedAccessException error) { Diagnostics.Warn("EDID registry access denied for " + display.Id, error); }
+            catch (ArgumentException error) { Diagnostics.Warn("EDID read failed for " + display.Id, error); }
+            catch (System.IO.IOException error) { Diagnostics.Warn("EDID read failed for " + display.Id, error); }
         }
     }
 }

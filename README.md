@@ -93,11 +93,11 @@ The product version has a single source of truth: `<VersionPrefix>` in `Director
 
 ## Verification
 
-- Geometry and configuration: **8,639 assertions**
-- Native geometry: **8,614 assertions**
-- Native installed-path and settings parser: **14 checks**
+- Managed unit tests (xUnit, `dotnet test`): **39 tests passed** — geometry sweeps, configuration round-trip/rejection, diagnostics logging (format, rotation, concurrency), and golden-vector parity (21,792 moves replayed in managed code)
+- Native geometry: **30,408 assertions**, including the same 21,792 parity moves replayed in C++
+- Native installed-path, settings parser and logging: **15 checks**
 - Editor drag, snap, keyboard, numeric-field, and picker checks: passed
-- MSI: **100 native Windows SDK ICE checks**, zero errors or warnings
+- MSI: **104 SDK ICE actions (100 native executed; 4 script-based unavailable here)**, zero errors or warnings
 - Installer runtime regressions: **20 assertions**
 - All six embedded MSI payload files match the tested binaries by SHA-256
 
@@ -114,12 +114,14 @@ Four script-based SDK ICE checks were unavailable in the validation environment.
 | `src/ScreenPicker.cs` | Themed display picker |
 | `src/NumericField.cs` | Themed numeric field with spinner |
 | `src/Config.cs` | Validated calibration and atomic persistence |
+| `src/Diagnostics.cs` | Offline rotating diagnostics log (`seamless-mice.log`, 512 KiB) beside the calibration file |
 | `src/Displays.cs` | Monitor bounds, device identities, EDID measurements |
 | `installer/` | MSI authoring and validation |
-| `tests/` | Geometry, configuration, and lifecycle harnesses |
+| `tests/` | xUnit suite (`tests/SeamlessMice.Tests/`), lifecycle harness (`tests/Checks.cs`), and generated golden parity vectors (`tests/parity-vectors.txt`) |
 | `SeamlessMice.sln`, `*.csproj`, `native/*.vcxproj` | SDK-style managed projects and native C++ projects (flat `bin\` output) |
 | `.github/workflows/ci.yml` | CI: build, all checks, ZIP/MSI packaging and ICE validation |
 | `tools/CheckVersions.ps1`, `tools/Sign-Artifacts.ps1` | Single-source version check/stamp and Authenticode signing |
+| `tools/GenerateParityVectors.cs` | Regenerates `tests/parity-vectors.txt` from the managed geometry |
 | `docs/` | README screenshots |
 
 ## Notes and limitations

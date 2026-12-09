@@ -21,6 +21,16 @@ bool write_fixture(const wchar_t* path, const char* text) {
     CloseHandle(file);
     return success && written == length;
 }
+
+bool file_contains(const wchar_t* path, const char* needle) {
+    HANDLE file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return false;
+    char buffer[8192] = {};
+    DWORD read = 0;
+    const BOOL success = ReadFile(file, buffer, sizeof(buffer) - 1, &read, nullptr);
+    CloseHandle(file);
+    return success && std::strstr(buffer, needle) != nullptr;
+}
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -55,10 +65,14 @@ int wmain(int argc, wchar_t** argv) {
     ok &= expect(!parse_config(parsed), "unknown schema version is rejected");
     write_fixture(config_file, "enabled=maybe\n");
     ok &= expect(!parse_config(parsed), "invalid activation state is rejected");
+    set_status(L"Paused: diagnostic probe");
+    wchar_t log_file[32768];
+    std::swprintf(log_file, 32768, L"%lsseamless-mice.log", folder);
+    ok &= expect(file_contains(log_file, "[WARN] Paused: diagnostic probe"), "native status changes are logged beside the calibration file");
 
     DeleteFileW(config_file);
     DeleteFileW(marker);
     ok &= expect(parse_config(parsed) && !parsed.enabled, "first installed run stays inactive until Apply");
-    std::printf("%s: %d native settings-path and parser checks.\n", ok ? "PASS" : "FAIL", checks);
+    std::printf("%s: %d native settings-path, parser and logging checks.\n", ok ? "PASS" : "FAIL", checks);
     return ok ? 0 : 1;
 }

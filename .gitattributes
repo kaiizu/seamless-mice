@@ -24,6 +24,7 @@
 *.json text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
+tests/parity-vectors.txt text eol=lf
 
 *.png binary
 *.ico binary

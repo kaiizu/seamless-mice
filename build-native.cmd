@@ -22,7 +22,7 @@ call "%~dp0build.cmd" %*
 if errorlevel 1 exit /b 1
 "%sm_msbuild%" native\SeamlessMice.NativeChecks.vcxproj /p:Configuration=Release /p:Platform=x64 /m /nologo /v:m
 if errorlevel 1 exit /b 1
-bin\SeamlessMice.NativeChecks.exe
+bin\SeamlessMice.NativeChecks.exe "%~dp0tests\parity-vectors.txt"
 if errorlevel 1 exit /b 1
 "%sm_msbuild%" native\SeamlessMice.RuntimeChecks.vcxproj /p:Configuration=Release /p:Platform=x64 /m /nologo /v:m
 if errorlevel 1 exit /b 1

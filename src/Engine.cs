@@ -70,6 +70,7 @@ namespace SeamlessMice
                 if (!owner) return 0;
                 try
                 {
+                    Diagnostics.Info("Engine starting.");
                     using (var engine = new Engine())
                     {
                         if (!background) engine.OpenSettings();
@@ -84,6 +85,7 @@ namespace SeamlessMice
                 }
                 catch (Exception error)
                 {
+                    Diagnostics.Error("Engine failed to start", error);
                     Native.MessageBoxW(IntPtr.Zero, error.Message, "Seamless Mice could not start", 0x10);
                     return 1;
                 }
@@ -97,14 +99,15 @@ namespace SeamlessMice
             try
             {
                 config = Configuration.Read(Configuration.DefaultPath);
-                if (!config.Enabled) { status = "Paused - open settings to enable"; UpdateTray(); return; }
+                if (!config.Enabled) { status = "Paused - open settings to enable"; Diagnostics.Info("Engine reload: " + status); UpdateTray(); return; }
                 layout = config.MakeLayout(Displays.Enumerate());
-                if (layout.Panels.Length < 2) { status = "Waiting for a second screen"; UpdateTray(); return; }
+                if (layout.Panels.Length < 2) { status = "Waiting for a second screen"; Diagnostics.Info("Engine reload: " + status); UpdateTray(); return; }
                 if (userPaused) status = "Paused - Windows cursor behavior";
                 else if (!locked) StartHook();
                 else status = "Paused while the session is locked";
             }
-            catch (Exception error) { status = "Paused: " + error.Message; }
+            catch (Exception error) { Diagnostics.Error("Engine reload failed", error); status = "Paused: " + error.Message; }
+            Diagnostics.Info("Engine reload: " + status);
             UpdateTray();
         }
 
@@ -257,6 +260,7 @@ namespace SeamlessMice
             }
             catch (Exception error)
             {
+                Diagnostics.Error("Engine window procedure failed", error);
                 StopHook(); paused = true; status = "Paused: " + error.Message; UpdateTray();
             }
             return Native.DefWindowProcW(hwnd, message, wp, lp);

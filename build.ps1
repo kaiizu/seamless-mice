@@ -21,7 +21,7 @@ Invoke-Native (Join-Path $output 'SeamlessMice.DrawAssets.exe') @((Join-Path $ro
 # Managed solution filter excludes the native C++ projects (dotnet/MSBuild cannot build them).
 Invoke-Native 'dotnet' @('build', (Join-Path $root 'SeamlessMice.Managed.slnf'), '-c', 'Release', '--nologo')
 if (-not $SkipTests) {
-    Invoke-Native (Join-Path $output 'SeamlessMice.Check.exe') @()
+    Invoke-Native 'dotnet' @('test', (Join-Path $root 'tests\SeamlessMice.Tests\SeamlessMice.Tests.csproj'), '-c', 'Release', '--nologo')
     if (-not $SkipEditorChecks) {
         $editor = Start-Process -FilePath (Join-Path $output 'SeamlessMice.Settings.exe') -ArgumentList '--editor-checks' -Wait -PassThru
         if ($editor.ExitCode -ne 0) { throw "Editor checks failed with exit code $($editor.ExitCode)" }

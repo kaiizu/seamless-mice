@@ -16,6 +16,7 @@
     <Compile Include="Native.cs" />
     <Compile Include="Displays.cs" />
     <Compile Include="Config.cs" />
+    <Compile Include="Diagnostics.cs" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="All" />
   </ItemGroup>
 
@@ -24,5 +25,6 @@
     <InternalsVisibleTo Include="SeamlessMice" />
     <InternalsVisibleTo Include="SeamlessMice.Settings" />
     <InternalsVisibleTo Include="SeamlessMice.Check" />
+    <InternalsVisibleTo Include="SeamlessMice.Tests" />
   </ItemGroup>
 </Project>

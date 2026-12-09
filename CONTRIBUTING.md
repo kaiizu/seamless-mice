@@ -12,8 +12,8 @@
 ## Build and verify
 
 ```bat
-build.cmd          REM managed editor/core/baseline engine + 8,639 managed checks + editor checks
-build-native.cmd   REM additionally: native engine projects, 8,614 geometry + 14 parser checks
+build.cmd          REM managed editor/core/baseline engine + xUnit tests (39, incl. parity) + editor checks
+build-native.cmd   REM additionally: native projects, 30,408 geometry assertions (incl. parity) + 15 parser/logging checks
 ```
 
 `build-native.cmd` accepts the `build.ps1` switches (`-SkipTests`,
@@ -31,6 +31,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File package.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File installer\build-msi.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File installer\verify.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\CheckVersions.ps1
+dotnet test tests\SeamlessMice.Tests\SeamlessMice.Tests.csproj -c Release --collect:"XPlat Code Coverage" --results-directory artifacts\coverage
+bin\SeamlessMice.GenerateParityVectors.exe tests\parity-vectors.txt   REM regenerate only after intentional geometry changes; review the diff
 ```
 
 CI (`.github/workflows/ci.yml`) runs the same steps on every push/PR.

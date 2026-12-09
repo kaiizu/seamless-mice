@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <climits>
 #include <chrono>
+#include <cstring>
 
 namespace {
 int assertions = 0;
@@ -11,7 +12,7 @@ bool check(bool value, const char* label) {
     return value;
 }
 }
-int main() {
+int main(int argc, char** argv) {
     sm::Panel panels[] = {
         { { -2560, 300, 0, 1900 }, 344.6, 215.4, 100, 0, 0 },
         { { 0, 0, 2560, 1440 }, 597.7, 336.2, 0, 0, 0 }
@@ -55,6 +56,54 @@ int main() {
                 const double actual = to.top_mm + (move.point.y - to.pixels.top) * to.mm_per_y;
                 ok &= check(std::abs(actual - mm) < to.mm_per_y + 0.000001, "physical height error below one target pixel");
             } else ok &= check(move.screen == source, "disconnected physical edge blocks");
+        }
+    }
+    // Golden-vector parity replay: expected results were generated from the managed
+    // Layout.Move (tools\GenerateParityVectors.cs). Any drift between the two
+    // geometry implementations fails here with the exact vector line.
+    int parity_moves = 0;
+    if (argc < 2) {
+        std::printf("Parity vectors skipped (pass tests\\parity-vectors.txt).\n");
+    } else {
+        FILE* vectors = std::fopen(argv[1], "r");
+        ok &= check(vectors != nullptr, "parity vectors file opens");
+        if (vectors) {
+            char line[256];
+            sm::Panel parsed[16];
+            int parsed_count = 0;
+            bool in_layout = false;
+            int line_no = 0;
+            while (ok && std::fgets(line, sizeof(line), vectors)) {
+                ++line_no;
+                char word[64] = {};
+                if (std::sscanf(line, "%63s", word) != 1) continue;
+                if (std::strcmp(word, "layout") == 0) { parsed_count = 0; in_layout = true; }
+                else if (std::strcmp(word, "end") == 0) { in_layout = false; }
+                else if (std::strcmp(word, "panel") == 0) {
+                    int l, t, r, b; double w, h, top, left;
+                    if (std::sscanf(line, "%*s %d %d %d %d %lf %lf %lf %lf", &l, &t, &r, &b, &w, &h, &top, &left) != 8 || parsed_count >= 16) {
+                        std::fprintf(stderr, "FAIL: parity panel parse at line %d\n", line_no); ok = false; break;
+                    }
+                    parsed[parsed_count++] = { { l, t, r, b }, w, h, top, 0, 0, left };
+                    sm::prepare(parsed[parsed_count - 1]);
+                } else if (std::strcmp(word, "move") == 0) {
+                    int src, x, y, reposition, screen, ex, ey;
+                    if (!in_layout || std::sscanf(line, "%*s %d %d %d %d %d %d %d", &src, &x, &y, &reposition, &screen, &ex, &ey) != 7) {
+                        std::fprintf(stderr, "FAIL: parity move parse at line %d\n", line_no); ok = false; break;
+                    }
+                    const auto result = sm::move(parsed, parsed_count, src, { x, y });
+                    ++parity_moves; ++assertions;
+                    if (result.reposition != (reposition != 0) || result.screen != screen || result.point.x != ex || result.point.y != ey) {
+                        std::fprintf(stderr, "FAIL: parity line %d: move %d (%d,%d) expected reposition=%d screen=%d (%d,%d) got reposition=%d screen=%d (%d,%d)\n",
+                            line_no, src, x, y, reposition, screen, ex, ey,
+                            result.reposition ? 1 : 0, result.screen, result.point.x, result.point.y);
+                        ok = false; break;
+                    }
+                }
+            }
+            std::fclose(vectors);
+            ok &= check(parity_moves > 1000, "parity vectors contain the exhaustive sweeps");
+            std::printf("Parity moves replayed: %d\n", parity_moves);
         }
     }
     if (!ok) return 1;

@@ -21,6 +21,10 @@ All notable changes to Seamless Mice are documented here, following
 - MSI `ProductCode` and package code are now derived deterministically per
   release (stable `UpgradeCode`), so rebuilding a release keeps the same
   product and package identity instead of generating fresh GUIDs.
+- Managed unit tests migrated from the custom assertion harness to xUnit
+  (`tests\SeamlessMice.Tests`, `dotnet test`); `SeamlessMice.Check.exe` keeps
+  the displays/benchmark/engine-smoke modes. Analyzer baseline shrunk:
+  `CA1859`/`CA1861` fixed in code, `CA2201`/`CA1838` scoped to tests/tools.
 
 ### Added
 
@@ -30,6 +34,17 @@ All notable changes to Seamless Mice are documented here, following
   signing when the `SIGNING_THUMBPRINT` repository variable is configured.
 - `tools\Sign-Artifacts.ps1` for local Authenticode signing.
 - `SECURITY.md`, `CONTRIBUTING.md`, this changelog, and a `.clang-format`.
+- Offline diagnostics logging to `seamless-mice.log` beside the calibration
+  file (managed editor/engine and the native engine; 512 KiB rotation, never
+  on the mouse-move path). Silent catch blocks now log; the editor gains
+  global exception handlers and a **Diagnostics log...** toolbar button.
+- Generated golden parity vectors (`tests\parity-vectors.txt`, 21,792 moves
+  from `tools\GenerateParityVectors.cs`) replayed by both the managed xUnit
+  suite and the native geometry checks, so managed/native drift fails loudly.
+- Coverlet coverage collection in CI (Core line coverage baseline ~68 %;
+  uncovered code is mostly displays/engine P/Invoke exercised by the smoke).
+- Engine lifecycle smoke now also runs with a single connected screen
+  (waiting-for-second-screen state) for VMs and single-monitor machines.
 
 ## [0.2.3]
 

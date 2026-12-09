@@ -46,10 +46,21 @@ jobs:
 
       # build.ps1 runs the editor interaction checks locally; on hosted runners the
       # desktop session can differ, so CI skips them here and tries them in a
-      # separate non-blocking step below.
-      - name: Build managed + native and run checks
+      # separate non-blocking step below. Unit tests run in the coverage step.
+      - name: Build managed + native and run native checks
         shell: cmd
-        run: build-native.cmd -SkipEditorChecks
+        run: build-native.cmd -SkipTests -SkipEditorChecks
+
+      - name: Unit tests with coverage (xUnit, net48)
+        shell: pwsh
+        run: dotnet test tests\SeamlessMice.Tests\SeamlessMice.Tests.csproj -c Release --collect:"XPlat Code Coverage" --results-directory artifacts\coverage
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: SeamlessMice-coverage-${{ github.sha }}
+          path: artifacts/coverage/**/coverage.cobertura.xml
+          if-no-files-found: warn
 
       - name: Editor interaction checks (best effort on hosted runners)
         shell: pwsh

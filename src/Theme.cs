@@ -49,7 +49,7 @@ namespace SeamlessMice
                     if (system is int) return (int)system == 0;
                 }
             }
-            catch (Exception) { }
+            catch (Exception error) { Diagnostics.Warn("Could not read the Windows theme preference", error); }
             return false;
         }
 
@@ -187,7 +187,7 @@ namespace SeamlessMice
                     if (line == "theme=system") return ThemePreference.System;
                 }
             }
-            catch (Exception) { }
+            catch (Exception error) { Diagnostics.Warn("Could not read editor preferences", error); }
             return ThemePreference.System;
         }
 
@@ -199,7 +199,7 @@ namespace SeamlessMice
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 File.WriteAllText(path, "theme=" + (preference == ThemePreference.Dark ? "dark" : preference == ThemePreference.Light ? "light" : "system") + "\r\n");
             }
-            catch (Exception) { }
+            catch (Exception error) { Diagnostics.Warn("Could not save editor preferences", error); }
         }
     }
 

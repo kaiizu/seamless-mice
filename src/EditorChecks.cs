@@ -4,6 +4,8 @@ namespace SeamlessMice
 {
     internal static class EditorChecks
     {
+        private static readonly string[] PickerItems = { "one", "two" };
+
         internal static int Run()
         {
             try
@@ -35,7 +37,7 @@ namespace SeamlessMice
                 {
                     bool changed = false;
                     picker.SelectedIndexChanged += delegate { changed = true; };
-                    picker.SetItems(new[] { "one", "two" });
+                    picker.SetItems(PickerItems);
                     picker.SelectedIndex = 1;
                     if (picker.SelectedIndex != 1 || !changed) throw new Exception("Screen picker selection failed.");
                 }

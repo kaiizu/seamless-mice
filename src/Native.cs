@@ -122,8 +122,8 @@ namespace SeamlessMice
                 if (DwmSetWindowAttribute(window, 20, ref value, sizeof(int)) != 0)
                     DwmSetWindowAttribute(window, 19, ref value, sizeof(int));
             }
-            catch (DllNotFoundException) { }
-            catch (EntryPointNotFoundException) { }
+            catch (DllNotFoundException error) { Diagnostics.Warn("Dark title bar is unavailable on this Windows build", error); }
+            catch (EntryPointNotFoundException error) { Diagnostics.Warn("Dark title bar is unavailable on this Windows build", error); }
         }
     }
 }

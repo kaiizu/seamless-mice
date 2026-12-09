@@ -25,16 +25,23 @@ trim_trailing_whitespace = false
 dotnet_diagnostic.CA1051.severity = none
 # CA1806: Win32 fire-and-forget calls (tray, timers, messages) ignore returns by design; critical results (hook, cursor, files) are checked.
 dotnet_diagnostic.CA1806.severity = none
-# CA1859: one-time UI construction in Settings uses Control return types for readability.
-dotnet_diagnostic.CA1859.severity = none
-# CA2201: test/tool harnesses throw generic Exception with assertion text by design.
-dotnet_diagnostic.CA2201.severity = none
-# CA1838: reporting tools use StringBuilder.AppendFormat for tabular output.
-dotnet_diagnostic.CA1838.severity = none
-# CA1861: one-time constant UI arrays in the settings editor.
-dotnet_diagnostic.CA1861.severity = none
 # CA2101: deliberate P/Invoke string marshaling in interop tools.
 dotnet_diagnostic.CA2101.severity = none
+
+# Phase 2 shrink: CA1859/CA1861 were fixed in code. The remaining generic-throw
+# and AppendFormat suppressions are scoped to the harnesses that need them.
+[tests/*.cs]
+# CA2201: the lifecycle harness throws generic Exception with assertion text by design.
+dotnet_diagnostic.CA2201.severity = none
+# CA1838: the observer report uses StringBuilder.AppendFormat for tabular output.
+dotnet_diagnostic.CA1838.severity = none
+
+[tools/*.cs]
+dotnet_diagnostic.CA2201.severity = none
+dotnet_diagnostic.CA1838.severity = none
+
+[src/EditorChecks.cs]
+dotnet_diagnostic.CA2201.severity = none
 
 [*.{cpp,hpp}]
 indent_style = space

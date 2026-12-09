@@ -26,6 +26,8 @@ namespace SeamlessMice
         private bool initialStartup;
         private MessageTone tone = MessageTone.Muted;
 
+        private static readonly string[] Alignments = { "Top", "Center", "Bottom" };
+
         private enum MessageTone { Muted, Caution, Accent, Error }
 
         private static NumericField Number(decimal min, decimal max)
@@ -64,7 +66,7 @@ namespace SeamlessMice
             BeginInvoke((MethodInvoker)delegate { ApplyTheme(); });
         }
 
-        private Control BuildContent()
+        private TableLayoutPanel BuildContent()
         {
             var content = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(24, 20, 24, 20), ColumnCount = 1, RowCount = 8, Margin = Padding.Empty, BackColor = Theme.Page };
             content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -86,7 +88,7 @@ namespace SeamlessMice
             return content;
         }
 
-        private Control BuildHeader()
+        private TableLayoutPanel BuildHeader()
         {
             var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 2, Margin = Padding.Empty, BackColor = Theme.Page };
             header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 48));
@@ -127,14 +129,14 @@ namespace SeamlessMice
             return header;
         }
 
-        private Control BuildToolbar()
+        private TableLayoutPanel BuildToolbar()
         {
             var toolbar = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty, BackColor = Theme.Page };
             toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             var align = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = false, Margin = Padding.Empty, BackColor = Theme.Page };
             align.Controls.Add(new Label { Text = "Align edges", AutoSize = true, Font = Theme.Small, ForeColor = Theme.Muted, Margin = new Padding(0, 8, 12, 0), Tag = "muted" });
-            foreach (string name in new[] { "Top", "Center", "Bottom" })
+            foreach (string name in Alignments)
             {
                 string alignmentName = name;
                 var button = Theme.CreateButton(name, false);
@@ -150,13 +152,18 @@ namespace SeamlessMice
             var fit = Theme.CreateButton("Fit view", false);
             fit.Margin = Padding.Empty;
             fit.Click += delegate { canvas.Fit(); };
+            var diagnostics = Theme.CreateButton("Diagnostics log...", false);
+            diagnostics.Margin = new Padding(8, 0, 0, 0);
+            diagnostics.AccessibleName = "Open diagnostics log";
+            diagnostics.Click += delegate { OpenDiagnosticsLog(); };
             tools.Controls.Add(import);
             tools.Controls.Add(fit);
+            tools.Controls.Add(diagnostics);
             toolbar.Controls.Add(tools, 1, 0);
             return toolbar;
         }
 
-        private Control BuildSelector()
+        private TableLayoutPanel BuildSelector()
         {
             var row = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = Padding.Empty, BackColor = Theme.Page };
             row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -177,7 +184,7 @@ namespace SeamlessMice
             return row;
         }
 
-        private Control BuildMeasurements()
+        private CardPanel BuildMeasurements()
         {
             var card = new CardPanel { Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 0) };
             var measurements = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 5, RowCount = 2, Margin = Padding.Empty, BackColor = Theme.Surface };
@@ -206,7 +213,7 @@ namespace SeamlessMice
             return card;
         }
 
-        private static Control BuildHint()
+        private static Label BuildHint()
         {
             return new Label
             {
@@ -221,7 +228,7 @@ namespace SeamlessMice
             };
         }
 
-        private Control BuildBehavior()
+        private CardPanel BuildBehavior()
         {
             var card = new CardPanel { Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 4), Padding = new Padding(14, 8, 14, 8) };
             var stack = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = Padding.Empty, BackColor = Theme.Surface };
@@ -249,7 +256,7 @@ namespace SeamlessMice
             return card;
         }
 
-        private Control BuildFooter()
+        private TableLayoutPanel BuildFooter()
         {
             var footer = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new Padding(0, 4, 0, 0), BackColor = Theme.Page };
             footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -398,6 +405,7 @@ namespace SeamlessMice
             }
             catch (Exception error)
             {
+                Diagnostics.Error("Could not load screens", error);
                 loading = false;
                 SetMessage(error.Message, MessageTone.Error);
             }
@@ -503,6 +511,7 @@ namespace SeamlessMice
                     }
                     catch (Exception error)
                     {
+                        Diagnostics.Error("Layout import failed", error);
                         loading = false;
                         SetMessage(error.Message, MessageTone.Error);
                     }
@@ -534,6 +543,21 @@ namespace SeamlessMice
             }
             catch (Exception error)
             {
+                Diagnostics.Error("Could not apply the layout", error);
+                SetMessage(error.Message, MessageTone.Error);
+            }
+        }
+
+        private void OpenDiagnosticsLog()
+        {
+            try
+            {
+                Diagnostics.Info("Diagnostics log opened from settings.");
+                Process.Start(new ProcessStartInfo(Diagnostics.LogPath) { UseShellExecute = true });
+            }
+            catch (Exception error)
+            {
+                Diagnostics.Error("Could not open the diagnostics log", error);
                 SetMessage(error.Message, MessageTone.Error);
             }
         }
@@ -542,6 +566,8 @@ namespace SeamlessMice
         private static int Main(string[] args)
         {
             Native.EnableDpi();
+            AppDomain.CurrentDomain.UnhandledException += delegate(object sender, UnhandledExceptionEventArgs e) { Diagnostics.Error("Unhandled exception", e.ExceptionObject as Exception); };
+            Application.ThreadException += delegate(object sender, ThreadExceptionEventArgs e) { Diagnostics.Error("UI thread exception", e.Exception); };
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             if (args.Length == 1 && args[0] == "--editor-checks") return EditorChecks.Run();
@@ -579,6 +605,7 @@ namespace SeamlessMice
                     if (existing != IntPtr.Zero) Native.SetForegroundWindow(existing);
                     return 0;
                 }
+                Diagnostics.Info("Settings started.");
                 Application.Run(new SettingsForm());
             }
             return 0;

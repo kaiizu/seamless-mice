@@ -46,7 +46,58 @@ bool configuration_path(const wchar_t* folder, const wchar_t* profile, wchar_t* 
     return std::swprintf(destination, capacity, L"%lsseamless-mice.ini", folder) >= 0;
 }
 
-void set_status(const wchar_t* value) { lstrcpynW(g.status, value, 256); }
+// Best-effort offline diagnostics beside the calibration file (rotated at 512 KiB).
+// Lifecycle events only: this is never called from the mouse hook, and failures are silent.
+HANDLE open_log_file(const wchar_t* path) {
+    HANDLE file = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return file;
+    LARGE_INTEGER size{};
+    if (GetFileSizeEx(file, &size) && size.QuadPart > 512 * 1024) {
+        CloseHandle(file);
+        wchar_t backup[32768];
+        if (std::swprintf(backup, 32768, L"%ls.old", path) < 0) return INVALID_HANDLE_VALUE;
+        DeleteFileW(backup);
+        MoveFileW(path, backup);
+        return CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    }
+    return file;
+}
+void log_event(const wchar_t* level, const wchar_t* message) {
+    if (!g.config_path[0] || !message || !message[0]) return;
+    wchar_t path[32768];
+    lstrcpynW(path, g.config_path, 32768);
+    wchar_t* slash = std::wcsrchr(path, L'\\');
+    if (!slash) return;
+    *slash = 0;
+    CreateDirectoryW(path, nullptr);
+    if (lstrlenW(path) >= 32768 - 32) return;
+    lstrcatW(path, L"\\seamless-mice.log");
+    HANDLE file = open_log_file(path);
+    if (file == INVALID_HANDLE_VALUE) return;
+    SYSTEMTIME now{};
+    GetSystemTime(&now);
+    wchar_t line[1024];
+    if (std::swprintf(line, 1024, L"%04d-%02d-%02dT%02d:%02d:%02dZ [%ls] %ls\r\n",
+            now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond, level, message) < 0) {
+        CloseHandle(file);
+        return;
+    }
+    char utf8[4096];
+    const int needed = WideCharToMultiByte(CP_UTF8, 0, line, -1, nullptr, 0, nullptr, nullptr);
+    if (needed > 1 && needed <= static_cast<int>(sizeof(utf8)) &&
+        WideCharToMultiByte(CP_UTF8, 0, line, -1, utf8, needed, nullptr, nullptr) == needed) {
+        DWORD written = 0;
+        WriteFile(file, utf8, static_cast<DWORD>(needed - 1), &written, nullptr);
+    }
+    CloseHandle(file);
+}
+void set_status(const wchar_t* value) {
+    lstrcpynW(g.status, value, 256);
+    const wchar_t* level = (std::wcsncmp(value, L"Paused", 6) == 0 || std::wcsncmp(value, L"Waiting", 7) == 0) ? L"WARN" : L"INFO";
+    log_event(level, g.status);
+}
 void update_tray() {
     wchar_t text[512];
     std::swprintf(text, 512, L"Seamless Mice: %ls%ls", g.status, g.hotkey ? L"" : L" (recovery shortcut unavailable)");
@@ -279,7 +330,10 @@ void open_settings() {
     const BOOL opened = CreateProcessW(path, nullptr, nullptr, nullptr, FALSE, 0, nullptr, g.folder, &startup, &process);
     if (opened) { CloseHandle(process.hThread); CloseHandle(process.hProcess); }
     if (restore) { install_hook(); update_tray(); }
-    if (!opened) MessageBoxW(g.window, L"The settings executable could not be opened. Run build.cmd again.", L"Seamless Mice", MB_ICONERROR);
+    if (!opened) {
+        log_event(L"ERROR", L"Settings executable could not be opened");
+        MessageBoxW(g.window, L"The settings executable could not be opened. Run build.cmd again.", L"Seamless Mice", MB_ICONERROR);
+    }
 }
 void show_menu() {
     HMENU menu = CreatePopupMenu(); if (!menu) return;
@@ -360,9 +414,19 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (profile_length >= 32768 || !configuration_path(g.folder,profile,g.config_path,32768)) { CloseHandle(mutex); return 1; }
     g.paused = true; g.source = -1;
     WNDCLASSW cls = {}; cls.lpfnWndProc = window_proc; cls.hInstance = instance; cls.lpszClassName = window_class;
-    if (!RegisterClassW(&cls)) { CloseHandle(mutex); return 1; }
+    if (!RegisterClassW(&cls)) {
+        const DWORD error = GetLastError();
+        wchar_t message[128];
+        if (std::swprintf(message, 128, L"RegisterClass failed (error %lu)", static_cast<unsigned long>(error)) >= 0) log_event(L"ERROR", message);
+        CloseHandle(mutex); return 1;
+    }
     g.window = CreateWindowExW(0, window_class, L"Seamless Mice", 0, 0, 0, 0, 0, nullptr, nullptr, instance, nullptr);
-    if (!g.window) { CloseHandle(mutex); return 1; }
+    if (!g.window) {
+        const DWORD error = GetLastError();
+        wchar_t message[128];
+        if (std::swprintf(message, 128, L"CreateWindow failed (error %lu)", static_cast<unsigned long>(error)) >= 0) log_event(L"ERROR", message);
+        CloseHandle(mutex); return 1;
+    }
     g.explorer_restart = RegisterWindowMessageW(L"TaskbarCreated");
     g.tray.cbSize = sizeof(g.tray); g.tray.hWnd = g.window; g.tray.uID = 1;
     g.tray.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP; g.tray.uCallbackMessage = tray_message;
