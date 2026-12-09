@@ -1,0 +1,35 @@
+<Project>
+  <!--
+    Single source of truth for versioning and shared build policy.
+    Bump <VersionPrefix> here, then run tools\CheckVersions.ps1 -Stamp to sync
+    the native/managed manifests, the native VERSIONINFO resource and the README badge.
+    The shipped binaries still target the inbox .NET Framework 4.8 runtime and the
+    native C++ engine, so the installed footprint does not change.
+  -->
+  <PropertyGroup>
+    <VersionPrefix>0.2.3</VersionPrefix>
+    <FileVersion>$(VersionPrefix).0</FileVersion>
+    <AssemblyVersion>$(FileVersion)</AssemblyVersion>
+    <InformationalVersion>$(VersionPrefix)</InformationalVersion>
+
+    <Company>Seamless Mice</Company>
+    <Product>Seamless Mice</Product>
+    <Title>Seamless Mice</Title>
+    <Copyright>Copyright Seamless Mice</Copyright>
+    <Authors>Seamless Mice</Authors>
+
+    <LangVersion>latest</LangVersion>
+    <Nullable>annotations</Nullable>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Automated checkers are part of the build, but legacy rules without a
+         baseline stay Report-only until the Phase 2 burn-down (see .editorconfig). -->
+    <!-- Several SDK projects share a folder (src\, tests\, tools\), so each needs
+         its own intermediate directory. This must be set here, before
+         Microsoft.Common.props consumes it (MSB3539). -->
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+  </PropertyGroup>
+</Project>

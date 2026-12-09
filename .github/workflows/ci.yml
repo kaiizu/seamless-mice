@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  build:
+    name: Build, check and package (Windows x64)
+    runs-on: windows-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.404"
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Verify single-source version
+        shell: pwsh
+        run: ./tools/CheckVersions.ps1
+
+      # build.ps1 runs the editor interaction checks locally; on hosted runners the
+      # desktop session can differ, so CI skips them here and tries them in a
+      # separate non-blocking step below.
+      - name: Build managed + native and run checks
+        shell: cmd
+        run: build-native.cmd -SkipEditorChecks
+
+      - name: Editor interaction checks (best effort on hosted runners)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $editor = Start-Process -FilePath .\bin\SeamlessMice.Settings.exe -ArgumentList '--editor-checks' -Wait -PassThru
+          if ($editor.ExitCode -ne 0) { throw "Editor checks failed with exit code $($editor.ExitCode)" }
+          Write-Host 'PASS: editor interaction checks.'
+
+      # Optional Authenticode signing: set the SIGNING_THUMBPRINT repository variable
+      # to a code-signing certificate installed on the runner. Without it, artifacts
+      # are uploaded unsigned (and say so in the SHA256SUMS file).
+      - name: Sign binaries (optional, SIGNING_THUMBPRINT variable)
+        if: ${{ vars.SIGNING_THUMBPRINT != '' }}
+        shell: pwsh
+        env:
+          SIGNING_THUMBPRINT: ${{ vars.SIGNING_THUMBPRINT }}
+        run: ./tools/Sign-Artifacts.ps1 -Thumbprint $env:SIGNING_THUMBPRINT
+
+      - name: Package portable ZIP
+        shell: pwsh
+        run: ./package.ps1
+
+      - name: Build MSI
+        shell: pwsh
+        run: ./installer/build-msi.ps1
+
+      - name: Sign MSI (optional, SIGNING_THUMBPRINT variable)
+        if: ${{ vars.SIGNING_THUMBPRINT != '' }}
+        shell: pwsh
+        env:
+          SIGNING_THUMBPRINT: ${{ vars.SIGNING_THUMBPRINT }}
+        run: |
+          $msi = Get-ChildItem .\dist\SeamlessMice-*-x64.msi | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
+          ./tools/Sign-Artifacts.ps1 -Thumbprint $env:SIGNING_THUMBPRINT -Path $msi
+
+      - name: Verify MSI
+        shell: pwsh
+        run: ./installer/verify.ps1
+
+      - name: Collect artifact hashes
+        shell: pwsh
+        env:
+          SIGNING_THUMBPRINT: ${{ vars.SIGNING_THUMBPRINT }}
+        run: |
+          $lines = Get-ChildItem .\dist\SeamlessMice-* -File | Sort-Object Name | ForEach-Object {
+            $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+            "$hash  $($_.Name)"
+          }
+          $lines | Set-Content -Path .\dist\SHA256SUMS.txt -Encoding ascii
+          if ($env:SIGNING_THUMBPRINT -eq '') { Add-Content -Path .\dist\SHA256SUMS.txt -Value '# Unsigned build: no SIGNING_THUMBPRINT configured.' }
+          Get-Content .\dist\SHA256SUMS.txt
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: SeamlessMice-${{ github.sha }}
+          path: |
+            dist/SeamlessMice-*.zip
+            dist/SeamlessMice-*.msi
+            dist/SHA256SUMS.txt
+          if-no-files-found: error

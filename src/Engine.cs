@@ -34,7 +34,7 @@ namespace SeamlessMice
                 0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, cls.instance, IntPtr.Zero);
             if (window == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
             taskbarCreated = Native.RegisterWindowMessageW("TaskbarCreated");
-            tray = new Native.NOTIFYICONDATA { size = (uint)Marshal.SizeOf(typeof(Native.NOTIFYICONDATA)),
+            tray = new Native.NOTIFYICONDATA { size = (uint)Marshal.SizeOf<Native.NOTIFYICONDATA>(),
                 hwnd = window, id = 1, flags = 1 | 2 | 4, callback = Native.WM_APP_TRAY,
                 icon = Native.LoadIconW(IntPtr.Zero, new IntPtr(32516)), tip = "Seamless Mice" };
             Native.Shell_NotifyIconW(0, ref tray);

@@ -1,0 +1,12 @@
+{
+  "solution": {
+    "path": "SeamlessMice.sln",
+    "projects": [
+      "src\\SeamlessMice.Core.csproj",
+      "src\\SeamlessMice.Settings.csproj",
+      "src\\SeamlessMice.Engine.csproj",
+      "tests\\SeamlessMice.Check.csproj",
+      "tests\\SeamlessMice.Observe.csproj"
+    ]
+  }
+}

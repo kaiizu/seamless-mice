@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>SeamlessMice.Settings</AssemblyName>
+    <RootNamespace>SeamlessMice</RootNamespace>
+    <OutputPath>$(MSBuildThisFileDirectory)..\bin\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <ApplicationIcon>$(MSBuildThisFileDirectory)..\assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Settings.cs" />
+    <Compile Include="Theme.cs" />
+    <Compile Include="NumericField.cs" />
+    <Compile Include="ScreenPicker.cs" />
+    <Compile Include="LayoutCanvas.cs" />
+    <Compile Include="EditorChecks.cs" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="All" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <ProjectReference Include="SeamlessMice.Core.csproj" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)..\assets\logo.png" LogicalName="SeamlessMice.Logo.png" />
+  </ItemGroup>
+</Project>

@@ -3,8 +3,10 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = Split-Path $PSScriptRoot -Parent
 $work = Join-Path $root 'obj\installer'
-$productVersion = '0.2.3'
-$fileVersion = '0.2.3.0'
+. (Join-Path $root 'tools\Get-Version.ps1')
+$smVersion = Get-SeamlessMiceVersion -Root $root
+$productVersion = $smVersion.Prefix
+$fileVersion = $smVersion.FileVersion
 $output = Join-Path $root ('dist\SeamlessMice-' + $productVersion + '-x64.msi')
 New-Item -ItemType Directory -Force -Path $work,(Split-Path $output -Parent) | Out-Null
 if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output }
@@ -51,8 +53,13 @@ function BinaryRow([string]$table, [string]$id, [string]$path) {
     Call $record 'SetStream' @(2, $path) | Out-Null
     Call $view 'Execute' @($record) | Out-Null; Call $view 'Close' | Out-Null
 }
-$productCode = '{7C906C6D-F746-42B0-910C-E767F9937177}'
+# UpgradeCode is stable across releases; ProductCode changes per version (major upgrade)
+# and is derived deterministically so rebuilding a release reproduces the same identity.
 $upgradeCode = '{DAC5B2BF-9C45-468A-A7F3-AE78D1CC693D}'
+$productCodeBytes = [byte[]]([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes('SeamlessMice.product.' + $productVersion)))[0..15]
+$productCode = ([Guid]::new($productCodeBytes)).ToString('B').ToUpperInvariant()
+$packageCodeBytes = [byte[]]([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes('SeamlessMice.package.' + $productVersion)))[0..15]
+$packageCode = ([Guid]::new($packageCodeBytes)).ToString('B').ToUpperInvariant()
 $properties = @(
     @('ProductCode',$productCode),@('UpgradeCode',$upgradeCode),@('ProductName','Seamless Mice'),@('ProductVersion',$productVersion),
     @('ProductLanguage','1033'),@('Manufacturer','Seamless Mice'),@('ALLUSERS','1'),@('INSTALLLEVEL','1'),
@@ -251,7 +258,7 @@ Call $database 'Import' @($work,'_Validation.idt') | Out-Null
 [Runtime.InteropServices.Marshal]::FinalReleaseComObject($cubeDatabase) | Out-Null
 [Runtime.InteropServices.Marshal]::FinalReleaseComObject($schemaDatabase) | Out-Null
 $summary = Property $database 'SummaryInformation' @(20)
-foreach ($pair in @(@(1,1252),@(2,'Seamless Mice Setup'),@(3,'Seamless Mice native x64 installer'),@(4,'Seamless Mice'),@(7,'x64;1033'),@(9,([Guid]::NewGuid().ToString('B').ToUpperInvariant())),@(14,500),@(15,2),@(18,'Seamless Mice MSI builder'),@(19,2))) { SetProperty $summary 'Property' @($pair[0],$pair[1]) }
+foreach ($pair in @(@(1,1252),@(2,'Seamless Mice Setup'),@(3,'Seamless Mice native x64 installer'),@(4,'Seamless Mice'),@(7,'x64;1033'),@(9,$packageCode),@(14,500),@(15,2),@(18,'Seamless Mice MSI builder'),@(19,2))) { SetProperty $summary 'Property' @($pair[0],$pair[1]) }
 Call $summary 'Persist' | Out-Null; Call $database 'Commit' | Out-Null
 [Runtime.InteropServices.Marshal]::FinalReleaseComObject($summary) | Out-Null
 [Runtime.InteropServices.Marshal]::FinalReleaseComObject($database) | Out-Null

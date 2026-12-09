@@ -1,6 +1,5 @@
 // Seamless Mice native background engine. Win32 + the C runtime only.
-#define UNICODE
-#define _UNICODE
+// UNICODE/_UNICODE come from the project CharacterSet (SeamlessMice.Native.props).
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>

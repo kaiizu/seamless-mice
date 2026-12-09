@@ -71,7 +71,7 @@ namespace SeamlessMice
             Assert(one.Move(0, new PixelPoint(-1, 100)).Screen == 0, "Single-monitor layout cannot cross.");
             Throws(delegate { new Panel("", "", new PixelRect(0, 0, 100, 100), Double.NaN, 100, 0); }, "Reject NaN sizes.");
             Throws(delegate { new Panel("", "", new PixelRect(0, 0, 100, 100), 100, 100, Double.PositiveInfinity); }, "Reject infinite offsets.");
-            Throws(delegate { new Layout(new Panel[0]); }, "Reject empty layout.");
+            Throws(delegate { new Layout(Array.Empty<Panel>()); }, "Reject empty layout.");
             Throws(delegate { new Layout(new[] { layout.Panels[1], layout.Panels[1] }); }, "Reject stacked/overlapping horizontal extents.");
             double width = Panel.WidthFromDiagonal(16, new PixelRect(0, 0, 2560, 1600));
             double height = Panel.HeightFromDiagonal(16, new PixelRect(0, 0, 2560, 1600));

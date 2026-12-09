@@ -34,8 +34,8 @@ namespace SeamlessMice
             foreach (string raw in lines)
             {
                 string line = raw.Trim();
-                if (line.Length == 0 || line.StartsWith("#")) continue;
-                if (line.StartsWith("[screen:") && line.EndsWith("]"))
+                if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal)) continue;
+                if (line.StartsWith("[screen:", StringComparison.Ordinal) && line.EndsWith("]", StringComparison.Ordinal))
                 {
                     if (config.Screens.Count == MaxScreens) throw new FormatException("Too many screens in the settings file.");
                     current = Encoding.UTF8.GetString(Convert.FromBase64String(line.Substring(8, line.Length - 9)));

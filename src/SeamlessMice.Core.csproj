@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>Library</OutputType>
+    <AssemblyName>SeamlessMice.Core</AssemblyName>
+    <RootNamespace>SeamlessMice</RootNamespace>
+    <!-- Keep the historical flat bin\ layout consumed by package.ps1 and the MSI authoring. -->
+    <OutputPath>$(MSBuildThisFileDirectory)..\bin\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <!-- Sibling sources share this folder; each project lists its files explicitly. -->
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Geometry.cs" />
+    <Compile Include="Native.cs" />
+    <Compile Include="Displays.cs" />
+    <Compile Include="Config.cs" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="All" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Native interop stays internal to Core; only sibling assemblies may use it. -->
+    <InternalsVisibleTo Include="SeamlessMice" />
+    <InternalsVisibleTo Include="SeamlessMice.Settings" />
+    <InternalsVisibleTo Include="SeamlessMice.Check" />
+  </ItemGroup>
+</Project>

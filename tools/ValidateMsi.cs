@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -30,7 +31,7 @@ internal static class ValidateMsi
     private static int findings, warnings;
     private static readonly UiHandler handler = OnMessage;
     private static int OnMessage(IntPtr context, uint message, string text) {
-        log.Add(message.ToString("X8") + " " + text);
+        log.Add(message.ToString("X8", CultureInfo.InvariantCulture) + " " + text);
         if ((message & 0xff000000) == 0x03000000) {
             string[] fields = text.Replace("\\t","\t").Split('\t');
             if(fields.Length > 1 && fields[0].StartsWith("ICE",StringComparison.Ordinal)) {
@@ -125,7 +126,7 @@ internal static class ValidateMsi
                         }
                         IntPtr entry = GetProcAddress(module,info[1]);
                         if(entry == IntPtr.Zero) throw new Exception("Missing SDK ICE export: " + action);
-                        result = ((IceAction)Marshal.GetDelegateForFunctionPointer(entry,typeof(IceAction)))(package);
+                        result = Marshal.GetDelegateForFunctionPointer<IceAction>(entry)(package);
                     } else result = MsiDoActionW(package,action);
                     log.Add("ACTION " + action + " => " + result);
                     if(result != 0) failed++;

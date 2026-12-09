@@ -13,7 +13,7 @@ namespace SeamlessMice
         internal int Selected;
         internal event Action<int> SelectionChanged;
         internal event Action LayoutChanged;
-        private RectangleF[] hitboxes = new RectangleF[0];
+        private RectangleF[] hitboxes = Array.Empty<RectangleF>();
         private bool dragging, fit = true;
         private int hovered = -1;
         private Point dragOrigin;

@@ -22,10 +22,10 @@ namespace SeamlessMice
             Native.MonitorProc callback = delegate(IntPtr monitor, IntPtr dc, ref Native.RECT rect, IntPtr data)
             {
                 Native.MONITORINFO info = new Native.MONITORINFO();
-                info.size = Marshal.SizeOf(typeof(Native.MONITORINFO));
+                info.size = Marshal.SizeOf<Native.MONITORINFO>();
                 if (!Native.GetMonitorInfoW(monitor, ref info)) return true;
                 Native.DISPLAY_DEVICE device = new Native.DISPLAY_DEVICE();
-                device.size = Marshal.SizeOf(typeof(Native.DISPLAY_DEVICE));
+                device.size = Marshal.SizeOf<Native.DISPLAY_DEVICE>();
                 // EDD_GET_DEVICE_INTERFACE_NAME yields the physical DISPLAY device instance,
                 // rather than MONITOR\\model\\{class-guid}\\index (which is not an Enum key).
                 Native.EnumDisplayDevicesW(info.device, 0, ref device, 1);

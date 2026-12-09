@@ -55,6 +55,11 @@ internal static class DrawAssets
 
     public static int Main(string[] args)
     {
+        if (args.Length < 1)
+        {
+            Console.Error.WriteLine("Usage: SeamlessMice.DrawAssets <assets-folder>");
+            return 2;
+        }
         string folder = args[0];
         Directory.CreateDirectory(folder);
         string sourcePath = Path.Combine(folder, "logo-source.png");

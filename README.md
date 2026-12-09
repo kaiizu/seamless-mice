@@ -68,8 +68,8 @@ The first launch follows the Windows app theme. Use the **Dark theme** / **Light
 Requirements:
 
 - Windows 10 or 11, x64
-- .NET Framework 4.x (included with Windows) for the editor and checks
-- Visual Studio Build Tools with the **Desktop development with C++** workload and a Windows SDK for the native engine
+- .NET SDK 10.0.x (pinned in `global.json`) to build; this is build-time only — the editor and checks still run on the inbox .NET Framework 4.8, so installing Seamless Mice adds no runtime prerequisite
+- Visual Studio Build Tools with the **Desktop development with C++** workload and a Windows SDK for the native engine and MSI validation
 
 Build and run the checks:
 
@@ -87,7 +87,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File installer\build-msi.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File installer\verify.ps1
 ```
 
-`build.cmd` builds the managed editor, shared core, and tests. `build-native.cmd` adds the native engine and places it at `bin\SeamlessMice.exe`.
+`build.cmd` builds the managed editor, shared core, and tests with `dotnet build` (`SeamlessMice.Managed.slnf`) and runs the managed and editor checks. `build-native.cmd` additionally builds the native projects (`native\*.vcxproj`, via MSBuild located with `vswhere`) and places the native engine at `bin\SeamlessMice.exe`. The full solution is `SeamlessMice.sln`; CI runs the same steps on every push (`.github/workflows/ci.yml`).
+
+The product version has a single source of truth: `<VersionPrefix>` in `Directory.Build.props`. After bumping it, run `tools\CheckVersions.ps1 -Stamp` to sync the manifests, native `VERSIONINFO` and the badge above. Release binaries can be Authenticode-signed with `tools\Sign-Artifacts.ps1` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## Verification
 
@@ -115,6 +117,9 @@ Four script-based SDK ICE checks were unavailable in the validation environment.
 | `src/Displays.cs` | Monitor bounds, device identities, EDID measurements |
 | `installer/` | MSI authoring and validation |
 | `tests/` | Geometry, configuration, and lifecycle harnesses |
+| `SeamlessMice.sln`, `*.csproj`, `native/*.vcxproj` | SDK-style managed projects and native C++ projects (flat `bin\` output) |
+| `.github/workflows/ci.yml` | CI: build, all checks, ZIP/MSI packaging and ICE validation |
+| `tools/CheckVersions.ps1`, `tools/Sign-Artifacts.ps1` | Single-source version check/stamp and Authenticode signing |
 | `docs/` | README screenshots |
 
 ## Notes and limitations

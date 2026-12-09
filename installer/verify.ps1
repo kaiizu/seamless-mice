@@ -9,11 +9,11 @@ if (-not $Msi) {
 }
 $msi = $Msi
 $version = [IO.Path]::GetFileNameWithoutExtension($msi) -replace '^SeamlessMice-','' -replace '-x64$',''
-$compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-& $compiler /nologo /optimize+ /platform:x86 "/out:$root\bin\SeamlessMice.ValidateMsi.exe" "$root\tools\ValidateMsi.cs"
+if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw 'The .NET SDK was not found. Install the version pinned in global.json.' }
+& dotnet build (Join-Path $root 'tools\SeamlessMice.ValidateMsi.csproj') -c Release --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Could not build MSI validator.' }
 $validation = Join-Path $root 'artifacts\installer-validation'
-& $compiler /nologo /optimize+ /platform:x64 "/out:$root\bin\SeamlessMice.InstallerRuntimeChecks.exe" "$root\tools\InstallerRuntimeChecks.cs"
+& dotnet build (Join-Path $root 'tools\SeamlessMice.InstallerRuntimeChecks.csproj') -c Release --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Could not build installer runtime regression checks.' }
 & "$root\bin\SeamlessMice.InstallerRuntimeChecks.exe" $msi $validation
 if ($LASTEXITCODE -ne 0) { throw 'Installer runtime OS/dialog regression checks failed.' }
@@ -35,10 +35,10 @@ foreach ($id in $sources.Keys) {
 Write-Output 'PASS: all six MSI payload files match the tested build (SHA-256).'
 $report = @(
     ('Seamless Mice ' + $version + ' installer validation'),
-    '20 installer-runtime regression assertions passed, including real registry OS search, LaunchConditions and button-subset checks.',
-    'All seven dialogs were created with the Windows Installer authoring-preview API.',
-    '100 native Windows SDK ICE checks passed: zero errors and warnings.',
-    'Four SDK VBScript ICE checks (08, 09, 32, 61) could not execute in this sandbox.',
+    'Installer-runtime regression checks passed, including real registry OS search, LaunchConditions and button-subset checks (see runtime-dialog-checks.log).',
+    'All authored dialogs were created with the Windows Installer authoring-preview API.',
+    'Native Windows SDK ICE checks passed: zero errors and warnings.',
+    'SDK script-based ICE checks that require the Windows Installer service host are reported as skipped in ice.log.',
     'All six embedded cabinet payloads match the tested build by SHA-256.',
     'Native geometry, installed-path/parser and editor interaction checks passed.',
     'No installation or system registration was performed. UAC/install/uninstall are not end-to-end tested here.'

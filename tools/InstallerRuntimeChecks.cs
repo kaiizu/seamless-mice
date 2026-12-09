@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -25,7 +26,7 @@ internal static class InstallerRuntimeChecks
     [DllImport("msi.dll",CharSet=CharSet.Unicode)] private static extern IntPtr MsiSetExternalUIW(UiHandler callback,uint filter,IntPtr context);
     [DllImport("msi.dll")] private static extern uint MsiSetInternalUI(uint level,IntPtr parent);
     private static readonly List<string> log=new List<string>();
-    private static readonly UiHandler handler=delegate(IntPtr context,uint type,string text){log.Add(type.ToString("X8")+" "+text);return (type & 0xff000000)==0x0e000000 ? 0 : 1;};
+    private static readonly UiHandler handler=delegate(IntPtr context,uint type,string text){log.Add(type.ToString("X8",CultureInfo.InvariantCulture)+" "+text);return (type & 0xff000000)==0x0e000000 ? 0 : 1;};
     private static int assertions;
     private static void Assert(bool value,string message){assertions++;if(!value)throw new Exception(message);}
     private static void Check(uint result,string operation){if(result!=0)throw new Exception(operation+" returned MSI "+result);}

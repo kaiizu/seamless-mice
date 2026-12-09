@@ -14,6 +14,11 @@ artifacts/
 .agents/
 .codex/
 
+# Test and coverage output
+TestResults/
+coverage*.xml
+coverage*.cobertura.xml
+
 # Editor and IDE state
 .vs/
 .vscode/

@@ -99,6 +99,6 @@ This measures the pure coordinate calculation only. It excludes Win32 hook deliv
 3. Exercise real unplug/replug, sleep/wake, lock/unlock, full-screen games, pointer clipping, and elevated applications.
 4. Run an extended session to assess stability and hook loss.
 
-The native geometry executable passes 8,611 assertions. The common geometry/configuration and real-engine lifecycle harness passes 8,654 assertions. Simulated lifecycle notifications pass, but do not validate actual hardware transitions. Native geometry microbenchmarks exclude Win32 hook delivery and must not be used as an end-to-end CPU or latency claim.
+On version 0.2.3 the native geometry executable passes 8,614 assertions and the common geometry/configuration harness passes 8,639 assertions (see README "Verification" for the full matrix). Simulated lifecycle notifications pass, but do not validate actual hardware transitions. Native geometry microbenchmarks exclude Win32 hook delivery and must not be used as an end-to-end CPU or latency claim.
 
 Measurement contracts: [GetProcessTimes](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getprocesstimes), [QueryProcessCycleTime](https://learn.microsoft.com/en-us/windows/win32/api/realtimeapiset/nf-realtimeapiset-queryprocesscycletime).

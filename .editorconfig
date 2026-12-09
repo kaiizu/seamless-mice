@@ -16,3 +16,34 @@ end_of_line = crlf
 
 [*.md]
 trim_trailing_whitespace = false
+
+[*.cs]
+# Analyzer baseline (Phase 1). Intentional designs are suppressed here with a
+# reason instead of weakening TreatWarningsAsErrors for every other rule;
+# shrink this list as the Phase 2 burn-down lands.
+# CA1051: geometry/config DTOs expose fields deliberately (allocation-free hot path, immutable after construction).
+dotnet_diagnostic.CA1051.severity = none
+# CA1806: Win32 fire-and-forget calls (tray, timers, messages) ignore returns by design; critical results (hook, cursor, files) are checked.
+dotnet_diagnostic.CA1806.severity = none
+# CA1859: one-time UI construction in Settings uses Control return types for readability.
+dotnet_diagnostic.CA1859.severity = none
+# CA2201: test/tool harnesses throw generic Exception with assertion text by design.
+dotnet_diagnostic.CA2201.severity = none
+# CA1838: reporting tools use StringBuilder.AppendFormat for tabular output.
+dotnet_diagnostic.CA1838.severity = none
+# CA1861: one-time constant UI arrays in the settings editor.
+dotnet_diagnostic.CA1861.severity = none
+# CA2101: deliberate P/Invoke string marshaling in interop tools.
+dotnet_diagnostic.CA2101.severity = none
+
+[*.{cpp,hpp}]
+indent_style = space
+indent_size = 4
+
+[*.{props,targets,csproj,vcxproj,filters,xml}]
+indent_style = space
+indent_size = 2
+
+[*.{yml,yaml,json}]
+indent_style = space
+indent_size = 2

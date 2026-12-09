@@ -3,7 +3,8 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = $PSScriptRoot
 $bin = Join-Path $root 'bin'
-$version = '0.2.3'
+. (Join-Path $root 'tools\Get-Version.ps1')
+$version = (Get-SeamlessMiceVersion -Root $root).Prefix
 $engine = Join-Path $bin 'SeamlessMice.exe'
 $native = Join-Path $bin 'SeamlessMice.Native.exe'
 if (-not (Test-Path -LiteralPath $native)) { throw 'Run build-native.cmd before packaging.' }

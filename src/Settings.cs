@@ -206,7 +206,7 @@ namespace SeamlessMice
             return card;
         }
 
-        private Control BuildHint()
+        private static Control BuildHint()
         {
             return new Label
             {

@@ -15,6 +15,15 @@
 *.ps1 text eol=crlf
 *.cmd text eol=crlf
 *.bat text eol=crlf
+*.props text eol=lf
+*.targets text eol=lf
+*.csproj text eol=lf
+*.vcxproj text eol=lf
+*.sln text eol=crlf
+*.slnf text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
 
 *.png binary
 *.ico binary
