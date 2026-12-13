@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><img alt="Download the latest release" src="https://img.shields.io/badge/Download-0.2.3-0C6968?style=for-the-badge"></a>
+  <a href="../../releases/latest"><img alt="Download the latest release" src="https://img.shields.io/github/v/release/kaiizu/seamless-mice?label=Download&color=0C6968&style=for-the-badge"></a>
   <img alt="Windows 10 and 11, x64" src="https://img.shields.io/badge/Windows-10%2F11%20x64-0C6968">
   <img alt="MIT license" src="https://img.shields.io/badge/License-MIT-0C6968">
 </p>
@@ -121,10 +121,10 @@ Four script-based SDK ICE checks were unavailable in the validation environment.
 
 The engine honors cursor clipping and, by default, uses Windows cursor behavior in full-screen applications. A normal-privilege low-level hook cannot cover elevated applications or the secure desktop. Games using raw input or aggressive cursor clipping may also bypass correction.
 
-Hardware-specific polling rates, input latency, docking/sleep transitions, and long-running stability still need real-world testing. See [PERFORMANCE.md](PERFORMANCE.md) for the measured resource budget and remaining benchmarks.
+Hardware-specific polling rates, input latency, docking/sleep transitions, and long-running stability still need real-world testing. See [PERFORMANCE.md](docs/PERFORMANCE.md) for the measured resource budget and remaining benchmarks.
 
 ## License
 
 MIT. See [LICENSE](LICENSE).
 
-The feature scope and physical-coordinate approach were informed by [LittleBigMouse](https://github.com/mgth/LittleBigMouse) and [physmouse](https://github.com/lieberlenny/physmouse). No upstream implementation is vendored. Design notes are in [DESIGN.md](DESIGN.md).
+The feature scope and physical-coordinate approach were informed by [LittleBigMouse](https://github.com/mgth/LittleBigMouse) and [physmouse](https://github.com/lieberlenny/physmouse). No upstream implementation is vendored. Design notes are in [DESIGN.md](docs/DESIGN.md).
