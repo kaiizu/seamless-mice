@@ -11,8 +11,12 @@ but reports are triaged and fixed releases are published through the normal
 
 ## Security posture
 
-- No network requests, telemetry, update checks, or background polling: the program
-  is offline by design.
+- The cursor engine stays offline. The editor contacts GitHub on manual request
+  or when automatic update checks are explicitly enabled. No calibration data
+  is transmitted. GitHub receives normal HTTPS request metadata, including the
+  editor version in the user agent. Downloads require a user action and are
+  checked against the release asset digest before being offered. This checks
+  file integrity and relies on the GitHub repository and release account.
 - The shipped background engine is a native C++ process; the settings editor is a
   separate short-lived process.
 - Settings files are size-bounded, validated, and replaced atomically; malformed

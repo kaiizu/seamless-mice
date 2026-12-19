@@ -269,6 +269,21 @@ bool should_bypass(const sm::Rect& screen) {
     return origin.x <= screen.left && origin.y <= screen.top &&
         static_cast<std::int64_t>(origin.x) + client.right >= screen.right && static_cast<std::int64_t>(origin.y) + client.bottom >= screen.bottom;
 }
+// Out of line so the per-event interior path in mouse_proc stays short. Shift/clipping/
+// full-screen queries run only when a move would warp or change screens, never for
+// ordinary movement or for pushing against an edge that leads nowhere.
+__declspec(noinline) LRESULT seam(int code, WPARAM message, LPARAM data, sm::Point point) {
+    const sm::Step step = sm::route(g.panels, g.count, g.source, g.last, point, [](const sm::Rect& bounds) {
+        return (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0 || should_bypass(bounds);
+    });
+    if (!step.warp) { g.source = step.source; g.last = step.last; return CallNextHookEx(nullptr, code, message, data); }
+    g.warping = true;
+    const BOOL success = SetCursorPos(step.last.x, step.last.y);
+    g.warping = false;
+    if (!success) { g.source = -1; return CallNextHookEx(nullptr, code, message, data); }
+    g.source = step.source; g.last = step.last;
+    return 1;
+}
 LRESULT CALLBACK mouse_proc(int code, WPARAM message, LPARAM data) {
     if (code < 0 || message != WM_MOUSEMOVE || g.warping || g.paused) return CallNextHookEx(nullptr, code, message, data);
     const MSLLHOOKSTRUCT& input = *reinterpret_cast<const MSLLHOOKSTRUCT*>(data);
@@ -277,23 +292,8 @@ LRESULT CALLBACK mouse_proc(int code, WPARAM message, LPARAM data) {
     if ((input.flags & LLMHF_INJECTED) != 0) { g.source = -1; return CallNextHookEx(nullptr, code, message, data); }
     if (g.source < 0) { g.source = sm::find(g.panels, g.count, point); g.last = point; return CallNextHookEx(nullptr, code, message, data); }
     const sm::Rect& bounds = g.panels[g.source].pixels;
-    sm::Point probe = point;
-    if (point.x == bounds.right - 1 && (g.last.x < point.x || (g.last.x == point.x && g.last.y == point.y))) ++probe.x;
-    else if (point.x == bounds.left && (g.last.x > point.x || (g.last.x == point.x && g.last.y == point.y))) --probe.x;
-    if (point.y == bounds.bottom - 1 && (g.last.y < point.y || (g.last.x == point.x && g.last.y == point.y))) ++probe.y;
-    else if (point.y == bounds.top && (g.last.y > point.y || (g.last.x == point.x && g.last.y == point.y))) --probe.y;
-    if (bounds.contains(probe)) { g.last = point; return CallNextHookEx(nullptr, code, message, data); }
-    if ((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0 || should_bypass(bounds)) {
-        g.source = sm::find(g.panels, g.count, point); g.last = point; return CallNextHookEx(nullptr, code, message, data);
-    }
-    const sm::Transition move = sm::move(g.panels, g.count, g.source, probe);
-    if (!move.reposition || (move.point.x == point.x && move.point.y == point.y)) { g.last = point; return CallNextHookEx(nullptr, code, message, data); }
-    g.warping = true;
-    const BOOL success = SetCursorPos(move.point.x, move.point.y);
-    g.warping = false;
-    if (!success) { g.source = -1; return CallNextHookEx(nullptr, code, message, data); }
-    g.source = move.screen; g.last = move.point;
-    return 1;
+    if (bounds.contains(sm::edge_probe(bounds, g.last, point))) { g.last = point; return CallNextHookEx(nullptr, code, message, data); }
+    return seam(code, message, data, point);
 }
 void install_hook() {
     stop_hook(); g.paused = true;

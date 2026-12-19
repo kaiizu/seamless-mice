@@ -37,6 +37,17 @@ bin\SeamlessMice.GenerateParityVectors.exe tests\parity-vectors.txt   REM regene
 
 CI (`.github/workflows/ci.yml`) runs the same steps on every push/PR.
 
+## Mixed-DPI editor checks
+
+On a Windows desktop with two monitors using different scale factors, run these from PowerShell after building. Each test starts an invisible editor on the specified screen, visits the other monitors and returns repeatedly. It checks the text scale, button bounds on both pages and window size stability without applying settings or contacting GitHub.
+
+```powershell
+foreach ($screen in 0, 1) {
+    $run = Start-Process .\bin\SeamlessMice.Settings.exe -ArgumentList "--dpi-checks $screen" -Wait -PassThru -WindowStyle Hidden
+    if ($run.ExitCode) { throw "DPI check failed on screen $screen with code $($run.ExitCode)" }
+}
+```
+
 ## Versioning
 
 `Directory.Build.props` holds the single `<VersionPrefix>` (for example
@@ -44,7 +55,7 @@ CI (`.github/workflows/ci.yml`) runs the same steps on every push/PR.
 
 1. Edit `<VersionPrefix>` in `Directory.Build.props`.
 2. Run `tools\CheckVersions.ps1 -Stamp` to sync `src\app.manifest`,
-   `native\engine.manifest`, `native\engine.rc` and the README badge.
+   `native\engine.manifest` and `native\engine.rc`. The README badge follows the latest published release.
 3. Add a `CHANGELOG.md` entry. The MSI `ProductCode` is derived from the
    version, so no GUID editing is needed.
 

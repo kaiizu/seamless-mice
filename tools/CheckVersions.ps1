@@ -50,6 +50,10 @@ function Check-NativeResource {
 function Check-ReadmeBadge {
     $relative = 'README.md'
     $text = Read-Text $relative
+    if ($text.Contains('https://img.shields.io/github/v/release/kaiizu/seamless-mice?label=Download')) {
+        Write-Host "PASS: README badge tracks published GitHub releases."
+        return
+    }
     $found = [regex]::Match($text, 'Download-([0-9.]+)-').Groups[1].Value
     if ($found -eq $version.Prefix) { Write-Host "PASS: $relative badge is $($version.Prefix)" }
     elseif ($Stamp) {

@@ -2,12 +2,12 @@
   <!--
     Single source of truth for versioning and shared build policy.
     Bump <VersionPrefix> here, then run tools\CheckVersions.ps1 -Stamp to sync
-    the native/managed manifests, the native VERSIONINFO resource and the README badge.
+    the native/managed manifests, the native VERSIONINFO resource.
     The shipped binaries still target the inbox .NET Framework 4.8 runtime and the
     native C++ engine, so the installed footprint does not change.
   -->
   <PropertyGroup>
-    <VersionPrefix>0.2.3</VersionPrefix>
+    <VersionPrefix>0.2.7</VersionPrefix>
     <FileVersion>$(VersionPrefix).0</FileVersion>
     <AssemblyVersion>$(FileVersion)</AssemblyVersion>
     <InformationalVersion>$(VersionPrefix)</InformationalVersion>

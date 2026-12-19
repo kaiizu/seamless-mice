@@ -20,7 +20,7 @@ namespace SeamlessMice
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             BackColor = Theme.Surface;
             ForeColor = Theme.Ink;
-            Height = 28;
+            Height = Theme.Scaled(34);
             TabStop = false;
             edit.Font = Font;
             edit.BackColor = BackColor;
@@ -122,7 +122,7 @@ namespace SeamlessMice
             base.OnFontChanged(e);
             if (edit == null) return;
             edit.Font = Font;
-            Height = Math.Max(26, Font.Height + 10);
+            Height = Math.Max(Theme.Scaled(34), Font.Height + Theme.Scaled(12));
             LayoutEdit();
         }
 
@@ -137,15 +137,14 @@ namespace SeamlessMice
         {
             base.OnResize(e);
             LayoutEdit();
-            Theme.RoundRegion(this, 5);
         }
 
         private void LayoutEdit()
         {
-            edit.SetBounds(7, Math.Max(0, (Height - edit.Height) / 2), Math.Max(10, Width - 31), edit.Height);
+            edit.SetBounds(Theme.Scaled(10), Math.Max(0, (Height - edit.Height) / 2), Math.Max(Theme.Scaled(12), Width - Theme.Scaled(36)), edit.Height);
         }
 
-        private bool InSpinner(Point point) { return point.X >= Width - 21; }
+        private bool InSpinner(Point point) { return point.X >= Width - Theme.Scaled(26); }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
@@ -184,16 +183,16 @@ namespace SeamlessMice
             bool focused = edit.Focused;
             using (var background = new SolidBrush(BackColor)) g.FillRectangle(background, ClientRectangle);
             if (spinnerHover)
-                using (var hover = new SolidBrush(Theme.SurfaceHover)) g.FillRectangle(hover, Width - 21, 1, 20, Height - 2);
+                using (var hover = new SolidBrush(Theme.SurfaceHover)) g.FillRectangle(hover, Width - Theme.Scaled(26), 1, Theme.Scaled(25), Height - 2);
             using (var border = new Pen(focused ? Theme.Accent : Theme.BorderStrong))
-                using (var path = Theme.RoundRect(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), 5))
-                    g.DrawPath(border, path);
-            using (var separator = new Pen(Theme.Border)) g.DrawLine(separator, Width - 21, 2, Width - 21, Height - 3);
+                g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
+            using (var separator = new Pen(Theme.Border)) g.DrawLine(separator, Width - Theme.Scaled(26), Theme.Scaled(3), Width - Theme.Scaled(26), Height - Theme.Scaled(4));
             using (var arrow = new SolidBrush(Theme.Muted))
             {
-                int cx = Width - 11;
-                g.FillPolygon(arrow, new[] { new Point(cx - 3, Height / 2 - 6), new Point(cx + 3, Height / 2 - 6), new Point(cx, Height / 2 - 3) });
-                g.FillPolygon(arrow, new[] { new Point(cx - 3, Height / 2 + 6), new Point(cx + 3, Height / 2 + 6), new Point(cx, Height / 2 + 3) });
+                float cx = Width - Theme.Scaled(13f);
+                float s = Theme.Scale;
+                g.FillPolygon(arrow, new[] { new PointF(cx - 4 * s, Height / 2 - 7 * s), new PointF(cx + 4 * s, Height / 2 - 7 * s), new PointF(cx, Height / 2 - 3.5f * s) });
+                g.FillPolygon(arrow, new[] { new PointF(cx - 4 * s, Height / 2 + 7 * s), new PointF(cx + 4 * s, Height / 2 + 7 * s), new PointF(cx, Height / 2 + 3.5f * s) });
             }
         }
 

@@ -21,7 +21,7 @@ namespace SeamlessMice
             AccessibleRole = AccessibleRole.ComboBox;
             BackColor = Theme.Surface;
             ForeColor = Theme.Ink;
-            Height = 28;
+            Height = Theme.Scaled(34);
         }
 
         internal event EventHandler SelectedIndexChanged;
@@ -60,15 +60,14 @@ namespace SeamlessMice
             g.SmoothingMode = SmoothingMode.AntiAlias;
             using (var background = new SolidBrush(hover ? Theme.SurfaceHover : Theme.Surface)) g.FillRectangle(background, ClientRectangle);
             using (var border = new Pen(Focused ? Theme.Accent : Theme.BorderStrong))
-                using (var path = Theme.RoundRect(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), 5))
-                    g.DrawPath(border, path);
+                g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
             string text = selectedIndex >= 0 && selectedIndex < items.Count ? items[selectedIndex] : "";
-            TextRenderer.DrawText(g, text, Font, new Rectangle(8, 0, Math.Max(0, Width - 36), Height), Theme.Ink,
+            TextRenderer.DrawText(g, text, Font, new Rectangle(Theme.Scaled(12), 0, Math.Max(0, Width - Theme.Scaled(42)), Height), Theme.Ink,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-            using (var arrow = new Pen(Theme.Muted, 1.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            using (var arrow = new Pen(Theme.Muted, Theme.Scaled(1.8f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
             {
-                int cx = Width - 14, cy = Height / 2;
-                g.DrawLines(arrow, new[] { new Point(cx - 4, cy - 2), new Point(cx, cy + 2), new Point(cx + 4, cy - 2) });
+                float cx = Width - Theme.Scaled(17f), cy = Height / 2f, s = Theme.Scale;
+                g.DrawLines(arrow, new[] { new PointF(cx - 5 * s, cy - 3 * s), new PointF(cx, cy + 3 * s), new PointF(cx + 5 * s, cy - 3 * s) });
             }
         }
 
@@ -77,11 +76,6 @@ namespace SeamlessMice
         protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
         protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
 
-        protected override void OnResize(EventArgs e)
-        {
-            base.OnResize(e);
-            Theme.RoundRegion(this, 5);
-        }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
@@ -129,11 +123,11 @@ namespace SeamlessMice
                 menu.Items.Add(item);
             }
             menu.Closed += delegate { menu.Dispose(); Focus(); };
-            menu.Opened += delegate { Theme.RoundRegion(menu, 8); };
+            menu.Opened += delegate { Theme.RoundRegion(menu, Theme.Scaled(10)); };
             menu.Show(this, new Point(0, Height));
         }
 
-        private sealed class MenuRenderer : ToolStripRenderer
+        internal sealed class MenuRenderer : ToolStripRenderer
         {
             protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
             {
@@ -143,7 +137,7 @@ namespace SeamlessMice
             protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
             {
                 using (var pen = new Pen(Theme.BorderStrong))
-                using (var path = Theme.RoundRect(new RectangleF(0.5f, 0.5f, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1), 8))
+                using (var path = Theme.RoundRect(new RectangleF(0.5f, 0.5f, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1), Theme.Scaled(10f)))
                     e.Graphics.DrawPath(pen, path);
             }
 
@@ -161,10 +155,10 @@ namespace SeamlessMice
 
             protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
             {
-                using (var pen = new Pen(Theme.Accent, 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                using (var pen = new Pen(Theme.Accent, Theme.Scaled(2f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
                 {
-                    int x = e.ImageRectangle.X + 4, y = e.ImageRectangle.Y + e.ImageRectangle.Height / 2;
-                    e.Graphics.DrawLines(pen, new[] { new Point(x, y), new Point(x + 3, y + 3), new Point(x + 8, y - 4) });
+                    int x = e.ImageRectangle.X + Theme.Scaled(5), y = e.ImageRectangle.Y + e.ImageRectangle.Height / 2;
+                    e.Graphics.DrawLines(pen, new[] { new Point(x, y), new Point(x + Theme.Scaled(4), y + Theme.Scaled(4)), new Point(x + Theme.Scaled(11), y - Theme.Scaled(5)) });
                 }
             }
         }

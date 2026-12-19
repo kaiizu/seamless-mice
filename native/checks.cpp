@@ -11,6 +11,55 @@ bool check(bool value, const char* label) {
     if (!value) std::fprintf(stderr, "FAIL: %s\n", label);
     return value;
 }
+// Verbatim copy of the hook decision as shipped before sm::route: Shift/clipping/full-screen
+// queries first, pure geometry second. Kept as the oracle for the reordered decision.
+template <class Bypass>
+sm::Step reference_route(const sm::Panel* panels, int count, int source, sm::Point last, sm::Point point, Bypass&& bypass) {
+    const sm::Rect& bounds = panels[source].pixels;
+    sm::Point probe = point;
+    if (point.x == bounds.right - 1 && (last.x < point.x || (last.x == point.x && last.y == point.y))) ++probe.x;
+    else if (point.x == bounds.left && (last.x > point.x || (last.x == point.x && last.y == point.y))) --probe.x;
+    if (point.y == bounds.bottom - 1 && (last.y < point.y || (last.x == point.x && last.y == point.y))) ++probe.y;
+    else if (point.y == bounds.top && (last.y > point.y || (last.x == point.x && last.y == point.y))) --probe.y;
+    if (bounds.contains(probe)) return { false, source, point };
+    if (bypass(bounds)) return { false, sm::find(panels, count, point), point };
+    const sm::Transition move = sm::move(panels, count, source, probe);
+    if (!move.reposition || (move.point.x == point.x && move.point.y == point.y)) return { false, source, point };
+    return { true, move.screen, move.point };
+}
+struct RouteSweep { long long cases = 0, reference_queries = 0, route_queries = 0; bool ok = true; };
+// Every point in a 6-pixel band around each source edge (inside and outside), every
+// neighbouring previous position (including a repeated push), both bypass answers.
+void sweep_routes(const sm::Panel* panels, int count, RouteSweep& sweep) {
+    for (int source = 0; source < count && sweep.ok; ++source) {
+        const sm::Rect& b = panels[source].pixels;
+        auto visit = [&](sm::Point p) {
+            for (int dx = -1; dx <= 1; ++dx) for (int dy = -1; dy <= 1; ++dy) for (int answer = 0; answer < 2; ++answer) {
+                const sm::Point last = { p.x + dx, p.y + dy };
+                int reference_calls = 0, route_calls = 0;
+                const sm::Step r = reference_route(panels, count, source, last, p, [&](const sm::Rect& bounds) {
+                    ++reference_calls; return answer != 0 && &bounds == &b; });
+                const sm::Step n = sm::route(panels, count, source, last, p, [&](const sm::Rect& bounds) {
+                    ++route_calls; return answer != 0 && &bounds == &b; });
+                ++sweep.cases; sweep.reference_queries += reference_calls; sweep.route_queries += route_calls;
+                if (r.warp != n.warp || r.source != n.source || r.last.x != n.last.x || r.last.y != n.last.y || route_calls > reference_calls) {
+                    if (sweep.ok) std::fprintf(stderr, "FAIL: route source %d point (%d,%d) last (%d,%d) bypass %d: reference warp=%d screen=%d (%d,%d) route warp=%d screen=%d (%d,%d) queries %d/%d\n",
+                        source, p.x, p.y, last.x, last.y, answer, r.warp ? 1 : 0, r.source, r.last.x, r.last.y, n.warp ? 1 : 0, n.source, n.last.x, n.last.y, reference_calls, route_calls);
+                    sweep.ok = false;
+                }
+            }
+        };
+        for (int x = b.left - 3; x < b.right + 3; ++x) {
+            if (x == b.left + 3) x = b.right - 3;
+            for (int y = b.top - 3; y < b.bottom + 3; ++y) visit({ x, y });
+        }
+        for (int y = b.top - 3; y < b.bottom + 3; ++y) {
+            if (y == b.top + 3) y = b.bottom - 3;
+            for (int x = b.left + 3; x < b.right - 3; ++x) visit({ x, y });
+        }
+        visit({ (b.left + b.right) / 2, (b.top + b.bottom) / 2 });
+    }
+}
 }
 int main(int argc, char** argv) {
     sm::Panel panels[] = {
@@ -45,6 +94,30 @@ int main(int argc, char** argv) {
     auto reversed = panels[0]; reversed.left_mm = 1000;
     sm::Panel reordered[] = {reversed,panels[1]};
     ok &= check(sm::move(reordered,2,0,{-2561,1100}).screen == 1,"horizontal position overrides pixel monitor order");
+    // Hook routing: the reordered decision must match the original one exactly while
+    // never making more Shift/clipping/full-screen queries.
+    sm::Panel trio[] = {
+        { { 0, 0, 1920, 1080 }, 527, 296, 0, 0, 0, 0 },
+        { { 1920, -200, 4480, 1240 }, 597, 336, -20, 0, 0, 540 },
+        { { -1080, 0, 0, 1920 }, 170, 302, -50, 0, 0, -175 }
+    };
+    for (auto& p : trio) sm::prepare(p);
+    RouteSweep sweep;
+    sweep_routes(panels, 2, sweep);
+    sweep_routes(vertical, 2, sweep);
+    sweep_routes(reordered, 2, sweep);
+    sweep_routes(trio, 3, sweep);
+    sweep_routes(panels, 1, sweep);
+    ok &= check(sweep.ok, "reordered hook routing matches the original decision");
+    ok &= check(sweep.route_queries < sweep.reference_queries, "reordered hook routing skips redundant queries");
+    int edge_queries = 0;
+    const auto pushed = sm::route(panels, 2, 1, { 1280, 0 }, { 1280, 0 }, [&](const sm::Rect&) { ++edge_queries; return false; });
+    ok &= check(!pushed.warp && pushed.source == 1 && edge_queries == 0, "pushing an outer edge makes no Win32 queries");
+    const auto crossing = sm::route(panels, 2, 0, { -2, 1100 }, { -1, 1100 }, [&](const sm::Rect&) { ++edge_queries; return false; });
+    ok &= check(crossing.warp && crossing.source == 1 && edge_queries == 1, "a real crossing still consults the bypass");
+    const auto bypassed = sm::route(panels, 2, 0, { -2, 1100 }, { -1, 1100 }, [](const sm::Rect&) { return true; });
+    ok &= check(!bypassed.warp && bypassed.source == 0 && bypassed.last.x == -1, "a bypassed crossing passes through");
+    std::printf("Hook routing equivalence cases: %lld (bypass queries %lld -> %lld)\n", sweep.cases, sweep.reference_queries, sweep.route_queries);
     for (int source = 0; source < 2; ++source) {
         const auto& from = panels[source]; const auto& to = panels[1 - source];
         for (int y = from.pixels.top; y < from.pixels.bottom; ++y) {

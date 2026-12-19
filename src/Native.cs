@@ -79,6 +79,7 @@ namespace SeamlessMice
         [DllImport("user32.dll")] internal static extern bool PostMessageW(IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp);
         [DllImport("user32.dll", SetLastError = true)] internal static extern IntPtr SendMessageTimeoutW(IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp, uint flags, uint timeout, out UIntPtr result);
         [DllImport("user32.dll")] internal static extern bool DestroyWindow(IntPtr hwnd);
+        [DllImport("user32.dll", SetLastError = true)] internal static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
         [DllImport("user32.dll", SetLastError = true)] internal static extern bool RegisterHotKey(IntPtr hwnd, int id, uint modifiers, uint key);
         [DllImport("user32.dll")] internal static extern bool UnregisterHotKey(IntPtr hwnd, int id);
         [DllImport("user32.dll")] internal static extern UIntPtr SetTimer(IntPtr hwnd, UIntPtr id, uint ms, IntPtr proc);
@@ -107,10 +108,51 @@ namespace SeamlessMice
         [DllImport("user32.dll")] internal static extern bool SetProcessDpiAwarenessContext(IntPtr context);
         [DllImport("user32.dll")] internal static extern bool SetProcessDPIAware();
         [DllImport("dwmapi.dll")] internal static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+        [DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr window);
+        [DllImport("user32.dll")] private static extern bool AdjustWindowRectExForDpi(ref RECT rect, uint style, bool menu, uint exStyle, uint dpi);
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] private static extern int GetWindowLong(IntPtr window, int index);
+        [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr window);
+        [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr window, IntPtr dc);
+        [DllImport("gdi32.dll")] private static extern int GetDeviceCaps(IntPtr dc, int index);
         internal static void EnableDpi()
         {
             try { SetProcessDpiAwarenessContext(new IntPtr(-4)); }
             catch (EntryPointNotFoundException) { SetProcessDPIAware(); }
+        }
+        [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+        [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint x, out uint y);
+
+        // Real DPI of the monitor hosting the window. Graphics.DpiX/LOGPIXELSX report the
+        // system (logon) DPI to a PerMonitorV2 process, not the monitor's DPI.
+        internal static int WindowDpi(IntPtr window)
+        {
+            if (window != IntPtr.Zero)
+            {
+                // A newly created HWND can still report the primary DPI before
+                // first paint, even when it already sits on another monitor.
+                IntPtr monitor = MonitorFromWindow(window, 2); // MONITOR_DEFAULTTONEAREST
+                if (monitor != IntPtr.Zero && GetDpiForMonitor(monitor, 0, out uint x, out _) == 0 && x > 0)
+                    return (int)x;
+                try { uint dpi = GetDpiForWindow(window); if (dpi > 0) return (int)dpi; }
+                catch (EntryPointNotFoundException) { }
+            }
+            IntPtr dc = GetDC(IntPtr.Zero);
+            try { int dpi = GetDeviceCaps(dc, 88); return dpi > 0 ? dpi : 96; }
+            finally { ReleaseDC(IntPtr.Zero, dc); }
+        }
+        // Outer window size for a client size at the given DPI (non-client metrics of that DPI).
+        internal static bool WindowSizeForClient(IntPtr window, int clientWidth, int clientHeight, int dpi, out int width, out int height)
+        {
+            var rect = new RECT { Left = 0, Top = 0, Right = clientWidth, Bottom = clientHeight };
+            width = height = 0;
+            try
+            {
+                if (!AdjustWindowRectExForDpi(ref rect, (uint)GetWindowLong(window, -16), false, (uint)GetWindowLong(window, -20), (uint)dpi)) return false;
+            }
+            catch (EntryPointNotFoundException) { return false; }
+            width = rect.Right - rect.Left;
+            height = rect.Bottom - rect.Top;
+            return true;
         }
         internal static void ApplyDarkTitleBar(IntPtr window, bool dark)
         {
@@ -124,6 +166,18 @@ namespace SeamlessMice
             }
             catch (DllNotFoundException error) { Diagnostics.Warn("Dark title bar is unavailable on this Windows build", error); }
             catch (EntryPointNotFoundException error) { Diagnostics.Warn("Dark title bar is unavailable on this Windows build", error); }
+        }
+        internal static void ApplyRoundedCorners(IntPtr window)
+        {
+            if (window == IntPtr.Zero) return;
+            try
+            {
+                // DWMWA_WINDOW_CORNER_PREFERENCE (33) = DWMWCP_ROUND (2); Windows 11 only, silently ignored elsewhere.
+                int value = 2;
+                DwmSetWindowAttribute(window, 33, ref value, sizeof(int));
+            }
+            catch (DllNotFoundException) { }
+            catch (EntryPointNotFoundException) { }
         }
     }
 }

@@ -80,6 +80,37 @@ Initial optimized x64 run, 10,000,000 iterations each:
 
 This measures the pure coordinate calculation only. It excludes Win32 hook delivery, context switching, `CallNextHookEx`, clipping/full-screen checks, and `SetCursorPos`. It must not be extrapolated into an end-to-end CPU or input-latency claim. Zero collections alone is not proof that every code path allocates nothing; the callback and geometry were also inspected to avoid allocation on ordinary mouse movement.
 
+## Hook callback microbenchmark
+
+Recorded 2026-12-19 on an Intel Core Ultra 9 275HX, Windows 11 build 26300, MSVC 19.52 (x64, Release flags: `/O2 /MT /GL /sdl /guard:cf`, `/LTCG`). `native\hook-bench.cpp` calls the engine's real `mouse_proc` with synthetic `MSLLHOOKSTRUCT` events on a fixed two-screen layout. It installs no hook, creates no window, reads no settings, does not start or signal the engine, and never moves the cursor: every scenario is checked beforehand to end without `SetCursorPos`, and a warp aborts the run. The Shift, clipping and full-screen queries it reaches are the real, read-only Win32 calls. Each figure is the median of 9 trials of 200,000 events; "before" is the same harness built against `engine.cpp`/`geometry.hpp` at commit `bbc2a34`, run alternately with "after" three times (the spread between runs was within about 5%).
+
+| Scenario (per event) | Before | After |
+|---|---:|---:|
+| Interior movement | 9.4-10.5 ns, 29-30 cycles | 9.8-10.0 ns, 30-31 cycles |
+| Repeated push against the outer top edge | ~1,350 ns, ~3,870 cycles | ~50 ns, ~150 cycles |
+| Repeated push into an outer corner | ~1,355 ns, ~3,900 cycles | ~65 ns, ~190 cycles |
+| Repeated push against the outer bottom (taskbar) edge | ~1,350 ns, ~3,870 cycles | ~51 ns, ~152 cycles |
+| Repeated push against the exposed part of an internal seam | ~1,350 ns, ~3,870 cycles | ~50 ns, ~150 cycles |
+
+**What changed.** Previously every event whose edge probe left the source screen ran the Shift/clipping/full-screen checks (`GetAsyncKeyState`, `GetClipCursor`, `GetForegroundWindow`, `GetShellWindow`, `GetDesktopWindow`, `GetClientRect`, `ClientToScreen`) before the pure geometry. Holding the pointer against an edge that leads nowhere (screen corners, the taskbar edge, the uncovered part of a seam) is common and repeats at the device's polling rate, so at 1,000-8,000 Hz this cost roughly 1.3-11 ms of CPU per second of pushing. `sm::route` (`native\geometry.hpp`) now evaluates the pure geometry first and consults the bypass only when its answer can change the outcome: a warp, or a change of the tracked screen. When the cursor would stay on the same screen either way, the result is identical and no system call is made. Real crossings make the same queries in the same order as before; a crossing that the bypass then cancels (Shift held, clipped cursor, full-screen window) additionally runs the ~10 ns pure geometry before its ~1.3 microseconds of queries. The seam path lives in a separate non-inlined function so the interior path keeps its previous code size and cost.
+
+**Equivalence.** `checks.cpp` keeps a verbatim copy of the previous decision as an oracle and compares it with `sm::route` for every point in a 6-pixel band inside and outside each screen edge, every neighbouring previous position (including a repeated push) and both bypass answers, on five layouts (offset pair, vertical pair, reordered pair, a three-screen mixed-orientation layout with physical gaps, and a single screen): 7,447,860 cases, identical results, never more bypass queries (4,281,840 queries before, 3,827,328 after across the sweep). A deliberately wrong reordering fails this check. Geometry (`sm::move`) is unchanged, and all 21,792 managed/native parity vectors still replay exactly.
+
+**Limits.** This measures the callback body in-process. It excludes Win32 hook delivery, the context switch into the engine, and the system-wide cost of `WH_MOUSE_LL`, which dominate end-to-end cost; it is not an input-latency or whole-engine CPU measurement. The crossing path itself cannot be timed by this harness without moving the real cursor and is not measured. Absolute numbers depend on the CPU, Windows build and what owns the foreground window. The managed engine (`src\Engine.cs`, kept only as `SeamlessMice.Managed.exe`) still uses the previous order; its observable decisions are the same.
+
+Reproduce (any scratch directory, not `bin`; `build-native.cmd` does not build the benchmark):
+
+```bat
+cl /nologo /std:c++17 /O2 /MT /W4 /WX /EHsc /sdl /guard:cf /GL /DNDEBUG /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE native\hook-bench.cpp /Fo<dir>\ /Fe<dir>\hook-bench.exe /link /LTCG /guard:cf /CETCOMPAT /SUBSYSTEM:CONSOLE user32.lib shell32.lib wtsapi32.lib crypt32.lib
+<dir>\hook-bench.exe [events-per-trial] [trials]
+```
+
+To get the "before" column, copy `hook-bench.cpp` beside `git show bbc2a34:native/engine.cpp` and `git show bbc2a34:native/geometry.hpp` in another directory and build it there.
+
+## Minimized editor
+
+Two 30-second samples on 2026-12-19 compared the local pre-change editor with the new editor in separate .NET Framework processes. A small test host loaded each settings assembly, opened its form with zero opacity, minimized it, and allowed three seconds for startup. Neither process reported a CPU time increment in either sample. Private memory was 26.5 MiB before and 26.3–26.4 MiB after, including the host. The difference is small enough to treat as noise. Windows process-time resolution limits this measurement. It does not measure mouse input, the native engine, or memory during calibration. Closing the editor releases its entire process.
+
 ## Architecture budget
 
 - Block in `GetMessage` when no event is available.
@@ -89,7 +120,7 @@ This measures the pure coordinate calculation only. It excludes Win32 hook deliv
 - Keep display queries, configuration IO, process startup, and UI rendering outside the installed hook.
 - Precompute panel scales when loading a layout.
 - Use direct struct access for mouse events; no boxing, formatting, logging, allocations, or locks on ordinary movement.
-- Only check bypass modifiers, clipping, and full-screen state at internal screen seams.
+- Only check bypass modifiers, clipping, and full-screen state when a move at an edge would warp the cursor or change the tracked screen; pushing against an edge that leads nowhere makes no system calls.
 - Honor injected input and cursor clipping.
 
 ## Remaining measurements
@@ -99,6 +130,6 @@ This measures the pure coordinate calculation only. It excludes Win32 hook deliv
 3. Exercise real unplug/replug, sleep/wake, lock/unlock, full-screen games, pointer clipping, and elevated applications.
 4. Run an extended session to assess stability and hook loss.
 
-The native geometry executable passes 30,408 assertions including 21,792 golden-vector parity moves generated from the managed implementation and replayed in C++ (managed side: the 39-test xUnit suite; see README "Verification" for the full matrix). Simulated lifecycle notifications pass, but do not validate actual hardware transitions. Native geometry microbenchmarks exclude Win32 hook delivery and must not be used as an end-to-end CPU or latency claim.
+The native geometry executable passes 30,413 assertions including 21,792 golden-vector parity moves generated from the managed implementation and replayed in C++ (managed side: the 39-test xUnit suite; see README "Verification" for the full matrix). It also replays 7,447,860 hook-routing cases against the previous decision order. Simulated lifecycle notifications pass, but do not validate actual hardware transitions. Native geometry and hook-callback microbenchmarks exclude Win32 hook delivery and must not be used as an end-to-end CPU or latency claim.
 
 Measurement contracts: [GetProcessTimes](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getprocesstimes), [QueryProcessCycleTime](https://learn.microsoft.com/en-us/windows/win32/api/realtimeapiset/nf-realtimeapiset-queryprocesscycletime).

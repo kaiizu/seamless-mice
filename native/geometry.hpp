@@ -70,4 +70,35 @@ inline Transition move(const Panel* panels, int count, int source, Point propose
     const int y = horizontal ? clamp(static_cast<int>(std::floor(to.pixels.top + (orthogonal - to.top_mm) / to.mm_per_y)), to.pixels.top, to.pixels.bottom - 1) : (direction == 3 ? to.pixels.top + step : to.pixels.bottom - 1 - step);
     return { true, next, { x, y } };
 }
+// Hook decision for one physical mouse move once the source screen is known.
+// warp: move the cursor to `last` and make `source` current; otherwise just record both.
+struct Step { bool warp; int source; Point last; };
+// Windows may clip the event to an edge before delivery. Recognize an outward approach
+// (or repeated push) at that pixel without polling the mouse position.
+inline Point edge_probe(const Rect& bounds, Point last, Point point) {
+    Point probe = point;
+    const bool repeated = last.x == point.x && last.y == point.y;
+    if (point.x == bounds.right - 1 && (last.x < point.x || repeated)) ++probe.x;
+    else if (point.x == bounds.left && (last.x > point.x || repeated)) --probe.x;
+    if (point.y == bounds.bottom - 1 && (last.y < point.y || repeated)) ++probe.y;
+    else if (point.y == bounds.top && (last.y > point.y || repeated)) --probe.y;
+    return probe;
+}
+// `bypass(bounds)` performs the (Win32) Shift/clipping/full-screen queries. It is consulted
+// only when its answer can change the outcome: pressing against an edge that leads nowhere
+// keeps the cursor on the same screen either way, so it costs no system calls. The result
+// is identical to consulting `bypass` before the pure geometry (checks.cpp compares the
+// two orders exhaustively in a band around every screen edge).
+template <class Bypass>
+inline Step route(const Panel* panels, int count, int source, Point last, Point point, Bypass&& bypass) {
+    const Rect& bounds = panels[source].pixels;
+    const Point probe = edge_probe(bounds, last, point);
+    if (bounds.contains(probe)) return { false, source, point };
+    const Transition t = move(panels, count, source, probe);
+    const bool stays = !t.reposition || (t.point.x == point.x && t.point.y == point.y);
+    if (stays && find(panels, count, point) == source) return { false, source, point };
+    if (bypass(bounds)) return { false, find(panels, count, point), point };
+    if (stays) return { false, source, point };
+    return { true, t.screen, t.point };
+}
 } // namespace sm

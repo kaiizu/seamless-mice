@@ -2,8 +2,8 @@
 1 RT_MANIFEST "engine.manifest"
 101 ICON "../assets/app.ico"
 1 VERSIONINFO
- FILEVERSION 0,2,3,0
- PRODUCTVERSION 0,2,3,0
+ FILEVERSION 0,2,7,0
+ PRODUCTVERSION 0,2,7,0
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0
  FILEOS 0x40004L
@@ -15,9 +15,9 @@ BEGIN
   BEGIN
    VALUE "CompanyName", "Seamless Mice\0"
    VALUE "FileDescription", "Seamless Mice native cursor engine\0"
-   VALUE "FileVersion", "0.2.3.0\0"
+   VALUE "FileVersion", "0.2.7.0"
    VALUE "ProductName", "Seamless Mice\0"
-   VALUE "ProductVersion", "0.2.3.0\0"
+   VALUE "ProductVersion", "0.2.7.0"
   END
  END
  BLOCK "VarFileInfo"
