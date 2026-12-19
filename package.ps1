@@ -21,7 +21,8 @@ foreach ($name in $files) {
     if ((Test-Path -LiteralPath $target) -and (Get-FileHash -LiteralPath $source).Hash -eq (Get-FileHash -LiteralPath $target).Hash) { continue }
     Copy-Item -LiteralPath $source -Destination $target -Force
 }
-foreach ($name in @('LICENSE','README.md','PERFORMANCE.md')) { Copy-Item -LiteralPath (Join-Path $root $name) -Destination $destination -Force }
+foreach ($name in @('LICENSE','README.md')) { Copy-Item -LiteralPath (Join-Path $root $name) -Destination $destination -Force }
+Copy-Item -LiteralPath (Join-Path $root 'docs\PERFORMANCE.md') -Destination $destination -Force
 $archive = Join-Path $root ('dist\SeamlessMice-' + $version + '-windows-x64.zip')
 # Include only explicitly selected files, never a user's calibration or previous configuration.
 $contents = @($files + @('LICENSE','README.md','PERFORMANCE.md')) | ForEach-Object { Join-Path $destination $_ }
