@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -32,10 +33,10 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-nuget-
 
-      - name: Setup .NET SDK
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "10.0.404"
+      # The runner image already carries a .NET SDK that satisfies global.json.
+      - name: Show .NET SDK
+        shell: pwsh
+        run: dotnet --version
 
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
@@ -44,9 +45,9 @@ jobs:
         shell: pwsh
         run: ./tools/CheckVersions.ps1
 
-      # build.ps1 runs the editor interaction checks locally; on hosted runners the
-      # desktop session can differ, so CI skips them here and tries them in a
-      # separate non-blocking step below. Unit tests run in the coverage step.
+      # build.ps1 also runs the unit tests and the editor interaction checks. CI skips
+      # them here so each runs once: the tests in the coverage step, the editor checks
+      # in their own step below.
       - name: Build managed + native and run native checks
         shell: cmd
         run: build-native.cmd -SkipTests -SkipEditorChecks
@@ -62,9 +63,8 @@ jobs:
           path: artifacts/coverage/**/coverage.cobertura.xml
           if-no-files-found: warn
 
-      - name: Editor interaction checks (best effort on hosted runners)
+      - name: Editor interaction checks
         shell: pwsh
-        continue-on-error: true
         run: |
           $editor = Start-Process -FilePath .\bin\SeamlessMice.Settings.exe -ArgumentList '--editor-checks' -Wait -PassThru
           if ($editor.ExitCode -ne 0) { throw "Editor checks failed with exit code $($editor.ExitCode)" }
